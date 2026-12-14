@@ -10,6 +10,13 @@ const MIGRATIONS: &[(&str, &str)] = &[
 ];
 
 pub fn run_migrations(conn: &Connection) -> Result<(), Box<dyn std::error::Error>> {
+    // Keep the documented schema version in step with the embedded migrations.
+    debug_assert_eq!(
+        CURRENT_VERSION,
+        MIGRATIONS.len() as i64,
+        "CURRENT_VERSION must equal the number of migrations"
+    );
+
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_version (
             version INTEGER PRIMARY KEY

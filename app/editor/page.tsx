@@ -15,8 +15,8 @@ import { AppSidebar } from "../../components/layout/AppSidebar";
 import { AppHeader } from "../../components/layout/AppHeader";
 import { EditorBreadcrumb, EditorHeader } from "../../components/editor/EditorHeader";
 import { EditorToolbar } from "../../components/editor/EditorToolbar";
+import { EditorAppearancePopover } from "../../components/editor/EditorAppearancePopover";
 import {
-  insertAtCursor,
   MarkdownEditor,
   MarkdownEditorHandle,
 } from "../../components/editor/MarkdownEditor";
@@ -25,13 +25,20 @@ import { NoteInspector } from "../../components/editor/NoteInspector";
 import { AssetManagerModal } from "../../components/editor/AssetManagerModal";
 import { FocusModeView } from "../../components/editor/FocusModeView";
 import { DeleteNoteDialog } from "../../components/notes/DeleteNoteDialog";
+import { AnchorRect } from "../../components/common/HexColorPopover";
+import { useEditorPreferences } from "../../lib/hooks/useEditorPreferences";
 import { useMainSections } from "../../lib/hooks/useMainSections";
 import { useNoteEditor } from "../../lib/hooks/useNoteEditor";
 import { useTableOfContents } from "../../lib/hooks/useTableOfContents";
 import { PRINT_EXPORT_EVENT, usePrintExport } from "../../lib/hooks/usePrintExport";
 import { Asset } from "../../lib/api/types";
 import { deleteNote } from "../../lib/api/notes";
-import { clearAssetCache } from "../../lib/utils/assetPath";
+import { clearAssetCache, resolveAssetSrc } from "../../lib/utils/assetPath";
+import { toggleTaskInMarkdown } from "../../lib/utils/taskList";
+import {
+  ActiveEditorFormats,
+  DEFAULT_ACTIVE_FORMATS,
+} from "../../lib/utils/richEditorDom";
 import { Button } from "../../components/common/Button";
 import { AlertTriangleIcon, ChevronLeftIcon, EditIcon } from "../../components/common/Icons";
 
@@ -79,11 +86,23 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isAssetModalOpen, setIsAssetModalOpen] = useState(false);
+  const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
+  const [appearanceAnchorRect, setAppearanceAnchorRect] = useState<AnchorRect | null>(null);
+  const [activeFormats, setActiveFormats] = useState<ActiveEditorFormats>(
+    DEFAULT_ACTIVE_FORMATS
+  );
+  const [linkPopoverOpenSignal, setLinkPopoverOpenSignal] = useState(0);
   const [assetsVersion, setAssetsVersion] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const isMounted = useIsClient();
+  const {
+    preferences,
+    updatePreferences,
+    resetPreferences,
+    isCustomized: isAppearanceCustomized,
+  } = useEditorPreferences();
 
   const subsectionId = context?.subsection_id ?? null;
   const subsectionHref = subsectionId ? `/subsection?id=${subsectionId}` : "/";
@@ -96,7 +115,7 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
 
   // ── PDF export ────────────────────────────────────────────────────
 
-  const handleExportPdf = usePrintExport(flushSave);
+  const handleExportPdf = usePrintExport(flushSave, content);
 
   // Global entry points (command palette) dispatch the event; the editor
   // page owns the actual export because it holds the note state.
@@ -168,14 +187,45 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
     }
   }, [flushSave, noteId, router, subsectionHref]);
 
+  // Inserts a reference to an existing asset (never a copy of the file). The
+  // rich editor shows the image inline at the caret; when the editor is not
+  // mounted (preview mode) the markdown link is appended instead.
+  const handleInsertAsset = useCallback(
+    async (asset: Asset, options: { focusEditor?: boolean } = {}) => {
+      const alt = asset.alt_text || "image";
+      const reference = `![${alt}](${asset.file_path})`;
+      const canvasVisible = mode === "edit" || mode === "split";
+
+      if (canvasVisible && editorRef.current) {
+        const resolved = await resolveAssetSrc(asset.file_path);
+        if (resolved) {
+          editorRef.current.insertImage(asset.file_path, resolved, alt);
+          if (options.focusEditor ?? true) editorRef.current.focus();
+          return;
+        }
+      }
+
+      editContent(`${content.trimEnd()}\n\n${reference}\n`);
+    },
+    [content, editContent, mode]
+  );
+
   const handleAttachAsset = useCallback(
     async (fileName: string, fileBytes: number[], altText: string) => {
       const created = await attachNewAsset(fileName, fileBytes, altText);
       clearAssetCache();
       setAssetsVersion((v) => v + 1);
+      // Drop the reference into the note right away: the file is stored once
+      // in `assets/`, and the note only holds the `assets/<id>` link. An
+      // existing reference to the same file is left alone (no duplicates).
+      if (!content.includes(created.file_path)) {
+        await handleInsertAsset(created, { focusEditor: false });
+      }
+      // Close the manager so the inserted image is visible straight away.
+      setIsAssetModalOpen(false);
       return created;
     },
-    [attachNewAsset]
+    [attachNewAsset, content, handleInsertAsset]
   );
 
   const handleRemoveAsset = useCallback(
@@ -187,29 +237,45 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
     [removeAssetById]
   );
 
-  const handleInsertAsset = useCallback((asset: Asset) => {
-    const alt = asset.alt_text || "image";
-    editorRef.current?.applyTransform(
-      insertAtCursor(`![${alt}](${asset.file_path})\n`)
-    );
-    editorRef.current?.focus();
-  }, []);
+  const handleToggleTask = useCallback(
+    (index: number) => {
+      // When the rich editor is mounted the toggle is applied inside the
+      // editor DOM, which keeps the caret and the current selection intact.
+      // In preview-only mode the markdown is patched directly instead.
+      if (editorRef.current?.toggleTaskAtIndex(index)) return;
+      editContent(toggleTaskInMarkdown(content, index));
+    },
+    [content, editContent]
+  );
+
+  const handleToggleAppearance = useCallback(
+    (rect: AnchorRect) => {
+      if (isAppearanceOpen) {
+        setIsAppearanceOpen(false);
+        return;
+      }
+      setAppearanceAnchorRect(rect);
+      setIsAppearanceOpen(true);
+    },
+    [isAppearanceOpen]
+  );
 
   const handleJumpToHeading = useCallback(
     (headingId: string) => {
-      const scrollToHeading = () => {
-        const pane = document.getElementById("editor-preview-scroll");
-        const heading = pane?.querySelector(`[id="${headingId}"]`);
-        heading?.scrollIntoView({ behavior: "smooth", block: "start" });
-      };
-      if (mode === "edit") {
-        setMode("split");
-        window.setTimeout(scrollToHeading, 80);
-      } else {
-        scrollToHeading();
+      const containerId =
+        mode === "edit" ? "editor-rich-canvas" : "editor-preview-scroll";
+      const pane = document.getElementById(containerId);
+      if (!pane) return;
+      let heading = pane.querySelector(`[id="${headingId}"]`);
+      if (!heading) {
+        const idx = toc.findIndex((item) => item.id === headingId);
+        if (idx >= 0) {
+          heading = pane.querySelectorAll("h1, h2, h3")[idx] ?? null;
+        }
       }
+      heading?.scrollIntoView({ behavior: "smooth", block: "start" });
     },
-    [mode, setMode]
+    [mode, toc]
   );
 
   // ── Not found / error state ───────────────────────────────────────
@@ -291,6 +357,9 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
               onSaveAndClose={() => void handleSaveAndClose()}
               onDelete={() => setDeleting(true)}
               onExportPdf={() => void handleExportPdf()}
+              onToggleAppearance={handleToggleAppearance}
+              isAppearanceOpen={isAppearanceOpen}
+              isAppearanceCustomized={isAppearanceCustomized}
               isBusy={isClosing}
             />
           )}
@@ -300,6 +369,8 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
             <EditorToolbar
               editorRef={editorRef}
               onAttachImage={() => setIsAssetModalOpen(true)}
+              activeFormats={activeFormats}
+              linkPopoverOpenSignal={linkPopoverOpenSignal}
             />
           )}
 
@@ -346,6 +417,15 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
                         ref={editorRef}
                         value={content}
                         onChange={editContent}
+                        assetsVersion={assetsVersion}
+                        fontSize={preferences.fontSize}
+                        textColor={preferences.editorTextColor}
+                        bgColor={preferences.editorBgColor}
+                        caretColor={preferences.editorCaretColor}
+                        onFormatsChange={setActiveFormats}
+                        onRequestLink={() =>
+                          setLinkPopoverOpenSignal((n) => n + 1)
+                        }
                       />
                     </div>
                   )}
@@ -353,6 +433,7 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
                   {(mode === "split" || mode === "preview") && (
                     <div
                       id="editor-preview-scroll"
+                      style={{ fontSize: `${preferences.fontSize}px` }}
                       className={`min-w-0 overflow-y-auto px-6 pb-16 ${
                         mode === "split" ? "flex-1 basis-1/2" : "flex-1"
                       }`}
@@ -360,7 +441,8 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
                       <MarkdownPreview
                         content={content}
                         assetsVersion={assetsVersion}
-                        className="py-2 max-w-3xl"
+                        className="py-2 mx-auto w-full max-w-[72rem]"
+                        onToggleTask={handleToggleTask}
                       />
                     </div>
                   )}
@@ -392,6 +474,7 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
           subsectionId={subsectionId ?? ""}
           onExit={exitZen}
           assetsVersion={assetsVersion}
+          onToggleTask={handleToggleTask}
         />
       )}
 
@@ -402,6 +485,17 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
         onClose={() => setIsAssetModalOpen(false)}
         onAttach={handleAttachAsset}
         onRemove={handleRemoveAsset}
+      />
+
+      {/* Editor appearance settings (font sizes & colors) */}
+      <EditorAppearancePopover
+        isOpen={isAppearanceOpen}
+        anchorRect={appearanceAnchorRect}
+        preferences={preferences}
+        isCustomized={isAppearanceCustomized}
+        onUpdate={updatePreferences}
+        onReset={resetPreferences}
+        onClose={() => setIsAppearanceOpen(false)}
       />
 
       {/* Cascade delete confirmation */}

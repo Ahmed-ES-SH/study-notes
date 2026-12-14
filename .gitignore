@@ -42,3 +42,6 @@ next-env.d.ts
 
 # zcode agent session artifacts
 /.zcode/
+
+# Windows build artifact (supplied by tauri-build/WebView2)
+/src-tauri/WebView2Loader.dll

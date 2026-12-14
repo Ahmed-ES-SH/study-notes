@@ -76,11 +76,14 @@ for pat in "${HTML_CSS_PATTERNS[@]}"; do
   scan "styles/markup" "$pat"
 done
 
-# Remote URLs in frontend source (localhost exempt).
+# Remote URLs in frontend source. Exempt: localhost (dev server) and W3C
+# XML namespace URIs such as http://www.w3.org/2000/svg — those are element
+# identifiers used by createElementNS, never fetched over the network.
 hits=$(grep -rn -E "$REMOTE_URL" app/ components/ lib/ \
     --include='*.ts' --include='*.tsx' --include='*.js' \
     --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=out 2>/dev/null \
-    | grep -v -E 'https?://(localhost|127\.0\.0\.1)' || true)
+    | grep -v -E 'https?://(localhost|127\.0\.0\.1)' \
+    | grep -v -E 'https?://www\.w3\.org/' || true)
 if [ -n "$hits" ]; then
   echo "$hits"
   echo "FOUND: remote URL reference in frontend code" >&2

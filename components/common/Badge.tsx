@@ -53,7 +53,7 @@ export function Badge({
   return (
     <span
       style={customStyle}
-      className={`inline-flex items-center gap-1.5 font-mono font-medium rounded ${sizeStyles} ${variantStyles} select-none ${className}`}
+      className={`inline-flex items-center gap-1.5 shrink-0 font-mono font-medium rounded ${sizeStyles} ${variantStyles} select-none ${className}`}
       {...props}
     >
       {dot && (
@@ -62,7 +62,12 @@ export function Badge({
           style={{ backgroundColor: color || "currentColor" }}
         />
       )}
-      <span>{children}</span>
+      {/* Icons are block-level (preflight), so the content needs its own flex
+          row: without it an icon child stacks above the label and overflows
+          the fixed height of the pill. */}
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        {children}
+      </span>
     </span>
   );
 }

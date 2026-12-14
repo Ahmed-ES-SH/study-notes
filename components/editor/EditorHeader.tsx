@@ -7,10 +7,12 @@ import {
   BookIcon,
   CheckIcon,
   ChevronRightIcon,
+  PaletteIcon,
   PanelRightIcon,
   PrinterIcon,
   TrashIcon,
 } from "../common/Icons";
+import { AnchorRect } from "../common/HexColorPopover";
 
 export interface EditorBreadcrumb {
   label: string;
@@ -31,6 +33,9 @@ export interface EditorHeaderProps {
   onSaveAndClose: () => void;
   onDelete: () => void;
   onExportPdf: () => void;
+  onToggleAppearance?: (rect: AnchorRect) => void;
+  isAppearanceOpen?: boolean;
+  isAppearanceCustomized?: boolean;
   isBusy?: boolean;
 }
 
@@ -89,6 +94,9 @@ export function EditorHeader({
   onSaveAndClose,
   onDelete,
   onExportPdf,
+  onToggleAppearance,
+  isAppearanceOpen = false,
+  isAppearanceCustomized = false,
   isBusy = false,
 }: EditorHeaderProps) {
   return (
@@ -156,6 +164,26 @@ export function EditorHeader({
             </button>
           ))}
         </div>
+
+        {/* Appearance (font size & editor colors) */}
+        {onToggleAppearance && (
+          <button
+            type="button"
+            data-popover-trigger="editor-appearance"
+            onClick={(e) =>
+              onToggleAppearance(e.currentTarget.getBoundingClientRect())
+            }
+            className={`flex items-center gap-1 px-2 py-1 rounded font-mono text-[11px] border transition-colors cursor-pointer ${
+              isAppearanceOpen || isAppearanceCustomized
+                ? "bg-primary-container/20 border-primary/60 text-primary font-semibold"
+                : "bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface border-outline-variant/40"
+            }`}
+            title="Editor font size & color settings"
+          >
+            <PaletteIcon size={13} />
+            <span>Aa</span>
+          </button>
+        )}
 
         {/* Zen / focus mode */}
         <button
