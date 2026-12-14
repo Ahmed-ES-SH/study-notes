@@ -257,34 +257,73 @@ body {
    independently, and mixed Arabic/English runs inside a line follow the
    Unicode bidirectional algorithm. */
 .md-prose .md-p,
+.md-prose p,
 .md-prose .md-h,
-.md-prose .md-blockquote {
+.md-prose h1,
+.md-prose h2,
+.md-prose h3,
+.md-prose h4,
+.md-prose h5,
+.md-prose h6,
+.md-prose .md-blockquote,
+.md-prose blockquote {
   unicode-bidi: plaintext;
   text-align: start;
 }
 
-.md-prose .md-h {
+.md-prose .md-h,
+.md-prose h1,
+.md-prose h2,
+.md-prose h3,
+.md-prose h4,
+.md-prose h5,
+.md-prose h6 {
   color: var(--color-on-surface);
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
-  margin: 1.6em 0 0.6em;
+  margin: 1.4em 0 0.55em;
   scroll-margin-top: 5rem;
 }
 
-.md-prose .md-h1 { font-size: 1.9em; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 0.3em; margin-top: 0.2em; }
-.md-prose .md-h2 { font-size: 1.45em; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 0.25em; }
-.md-prose .md-h3 { font-size: 1.2em; }
-.md-prose .md-h4 { font-size: 1.05em; }
-.md-prose .md-h5 { font-size: 0.95em; }
-.md-prose .md-h6 { font-size: 0.9em; color: var(--color-outline); }
+.md-prose .md-h1,
+.md-prose h1 { font-size: 1.9em; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 0.3em; margin-top: 0.2em; }
+.md-prose .md-h2,
+.md-prose h2 { font-size: 1.45em; border-bottom: 1px solid var(--color-outline-variant); padding-bottom: 0.25em; }
+.md-prose .md-h3,
+.md-prose h3 { font-size: 1.2em; }
+.md-prose .md-h4,
+.md-prose h4 { font-size: 1.05em; }
+.md-prose .md-h5,
+.md-prose h5 { font-size: 0.95em; }
+.md-prose .md-h6,
+.md-prose h6 { font-size: 0.9em; color: var(--color-outline); }
 
-.md-prose .md-p { margin: 0.75em 0; }
-.md-prose strong { color: var(--color-on-surface); font-weight: 600; }
-.md-prose del { color: var(--color-outline); }
+.md-prose .md-p,
+.md-prose p { margin: 0.65em 0; }
+.md-prose strong,
+.md-prose b { color: inherit; font-weight: 600; }
+.md-prose del,
+.md-prose s,
+.md-prose strike { color: var(--color-outline); }
+.md-prose .md-styled-span { line-height: inherit; }
+.md-prose .md-styled-span[style*="color"] strong,
+.md-prose .md-styled-span[style*="color"] b,
+.md-prose .md-styled-span[style*="color"] del,
+.md-prose .md-styled-span[style*="color"] s { color: inherit; }
+
+/* Rich-editor placeholder when the editable surface is empty */
+.rich-editor-canvas[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  color: var(--color-text-muted);
+  pointer-events: none;
+  position: absolute;
+}
 
 .md-prose .md-ul,
-.md-prose .md-ol {
+.md-prose ul,
+.md-prose .md-ol,
+.md-prose ol {
   margin: 0.75em 0;
   /* Logical property: flips to the right side when the list direction
      resolves RTL (first strong character of the list content). */
@@ -293,12 +332,17 @@ body {
   text-align: start;
 }
 
-.md-prose .md-ul { list-style: disc; }
-.md-prose .md-ol { list-style: decimal; }
-.md-prose .md-li { margin: 0.3em 0; unicode-bidi: plaintext; text-align: start; }
-.md-prose .md-li::marker { color: var(--color-accent-cobalt); }
+.md-prose .md-ul,
+.md-prose ul { list-style: disc; }
+.md-prose .md-ol,
+.md-prose ol { list-style: decimal; }
+.md-prose .md-li,
+.md-prose li { margin: 0.3em 0; unicode-bidi: plaintext; text-align: start; }
+.md-prose .md-li::marker,
+.md-prose li::marker { color: var(--color-accent-cobalt); }
 
-.md-prose .md-blockquote {
+.md-prose .md-blockquote,
+.md-prose blockquote {
   margin: 1em 0;
   padding: 0.4em 1em;
   border-inline-start: 3px solid var(--color-accent-cobalt);
@@ -307,18 +351,21 @@ body {
   color: var(--color-text-secondary);
 }
 
-.md-prose .md-hr {
+.md-prose .md-hr,
+.md-prose hr {
   border: none;
   border-top: 1px solid var(--color-outline-variant);
   margin: 1.5em 0;
 }
 
-.md-prose .md-link {
+.md-prose .md-link,
+.md-prose a {
   color: var(--color-accent-cobalt);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.md-prose .md-link:hover { color: var(--color-primary); }
+.md-prose .md-link:hover,
+.md-prose a:hover { color: var(--color-primary); }
 
 .md-prose .md-code-inline {
   font-family: var(--font-mono);
@@ -334,9 +381,57 @@ body {
   unicode-bidi: isolate;
 }
 
+/* ── Per-language code block accents ─────────────────────────────────
+   Every supported fence language gets its own accent color. The accent
+   drives the left rail, the header tint and the language badge. Unknown
+   languages fall back to the neutral outline color. */
+.md-codeblock {
+  --code-accent: var(--color-outline);
+}
+.md-codeblock[data-lang="javascript"],
+.md-codeblock[data-lang="json"] { --code-accent: #e3b341; }
+.md-codeblock[data-lang="typescript"] { --code-accent: #388bfd; }
+.md-codeblock[data-lang="html"] { --code-accent: #f0883e; }
+.md-codeblock[data-lang="css"] { --code-accent: #38bdf8; }
+.md-codeblock[data-lang="rust"] { --code-accent: #ff7b72; }
+.md-codeblock[data-lang="python"] { --code-accent: #7ee787; }
+.md-codeblock[data-lang="go"] { --code-accent: #39c5cf; }
+.md-codeblock[data-lang="java"] { --code-accent: #5aa7e8; }
+.md-codeblock[data-lang="kotlin"] { --code-accent: #a371f7; }
+.md-codeblock[data-lang="scala"] { --code-accent: #f85149; }
+.md-codeblock[data-lang="swift"] { --code-accent: #ffa657; }
+.md-codeblock[data-lang="c"] { --code-accent: #569cd6; }
+.md-codeblock[data-lang="cpp"] { --code-accent: #6cb6ff; }
+.md-codeblock[data-lang="csharp"] { --code-accent: #7c8cf8; }
+.md-codeblock[data-lang="php"] { --code-accent: #b083f0; }
+.md-codeblock[data-lang="ruby"] { --code-accent: #f778ba; }
+.md-codeblock[data-lang="sql"] { --code-accent: #d29922; }
+.md-codeblock[data-lang="bash"] { --code-accent: #3fb950; }
+.md-codeblock[data-lang="powershell"] { --code-accent: #57a6ff; }
+.md-codeblock[data-lang="yaml"] { --code-accent: #14b8a6; }
+.md-codeblock[data-lang="toml"] { --code-accent: #2dd4bf; }
+.md-codeblock[data-lang="ini"] { --code-accent: #5eead4; }
+.md-codeblock[data-lang="markdown"] { --code-accent: #8b949e; }
+.md-codeblock[data-lang="lua"] { --code-accent: #4f7cf7; }
+.md-codeblock[data-lang="haskell"] { --code-accent: #ffd580; }
+.md-codeblock[data-lang="elixir"] { --code-accent: #c792ea; }
+.md-codeblock[data-lang="erlang"] { --code-accent: #ff9db0; }
+.md-codeblock[data-lang="dart"] { --code-accent: #12b8a8; }
+.md-codeblock[data-lang="r"] { --code-accent: #6aa6ff; }
+.md-codeblock[data-lang="perl"] { --code-accent: #ffb86c; }
+.md-codeblock[data-lang="docker"] { --code-accent: #2496ed; }
+.md-codeblock[data-lang="makefile"] { --code-accent: #a6e3a1; }
+.md-codeblock[data-lang="nix"] { --code-accent: #7ebae4; }
+.md-codeblock[data-lang="graphql"] { --code-accent: #f27bc0; }
+.md-codeblock[data-lang="diff"] { --code-accent: #56d364; }
+.md-codeblock[data-lang="zig"] { --code-accent: #f7a41d; }
+.md-codeblock[data-lang="assembly"] { --code-accent: #d0bf80; }
+.md-codeblock[data-lang="text"] { --code-accent: #8b949e; }
+
 .md-prose .md-codeblock {
   margin: 1em 0;
   border: 1px solid var(--color-border-subtle);
+  border-left: 3px solid var(--code-accent);
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--color-canvas);
@@ -356,15 +451,17 @@ body {
   justify-content: space-between;
   padding: 0.35em 0.75em;
   background: var(--color-surface-2);
+  background: color-mix(in srgb, var(--code-accent) 14%, var(--color-surface-2));
   border-bottom: 1px solid var(--color-border-muted);
 }
 
 .md-prose .md-codeblock-lang {
   font-family: var(--font-mono);
   font-size: 0.72em;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--color-text-secondary);
+  color: var(--code-accent);
 }
 
 .md-prose .md-copy-btn {
@@ -378,7 +475,7 @@ body {
   cursor: pointer;
   transition: color 120ms ease, border-color 120ms ease;
 }
-.md-prose .md-copy-btn:hover { color: var(--color-on-surface); border-color: var(--color-outline); }
+.md-prose .md-copy-btn:hover { color: var(--color-on-surface); border-color: var(--code-accent); }
 
 .md-prose .md-codeblock pre {
   margin: 0;
@@ -418,6 +515,95 @@ body {
   font-family: var(--font-mono);
   font-size: 0.72em;
   color: var(--color-text-muted);
+}
+
+/* ── Study callouts (GitHub/Obsidian admonitions) ──────────────────
+   Emitted by lib/utils/markdownRenderer.ts. Every type carries its own
+   accent colour, taken from the Terminal Noir accent tokens. */
+
+.md-prose .md-callout {
+  --callout-accent: var(--color-accent-cobalt);
+  margin: 1em 0;
+  border: 1px solid var(--color-border-subtle);
+  border-inline-start: 3px solid var(--callout-accent);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+  overflow: hidden;
+}
+
+.md-prose .md-callout-note { --callout-accent: var(--color-accent-cobalt); }
+.md-prose .md-callout-tip { --callout-accent: var(--color-accent-green); }
+.md-prose .md-callout-warning { --callout-accent: var(--color-accent-amber); }
+.md-prose .md-callout-important { --callout-accent: var(--color-accent-violet); }
+.md-prose .md-callout-caution { --callout-accent: var(--color-accent-rose); }
+
+.md-prose .md-callout-header {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.4em 0.75em;
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--callout-accent);
+  user-select: none;
+}
+
+.md-prose .md-callout-icon { display: inline-flex; }
+.md-prose .md-callout-icon svg { width: 1.25em; height: 1.25em; }
+
+.md-prose .md-callout-body { padding: 0.7em 0.9em; }
+.md-prose .md-callout-body > *:first-child { margin-top: 0; }
+.md-prose .md-callout-body > *:last-child { margin-bottom: 0; }
+/* A nested callout sits inside the parent body and keeps its own accent. */
+.md-prose .md-callout-body .md-callout { margin: 0.6em 0; }
+
+/* ── Interactive checklists ────────────────────────────────────────── */
+
+.md-prose .md-tasklist { list-style: none; }
+.md-prose .md-task-item { list-style: none; }
+
+.md-prose .md-task-checkbox {
+  display: inline-block;
+  position: relative;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.45em;
+  vertical-align: -0.15em;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+}
+
+.md-prose .md-task-checkbox:hover { border-color: var(--color-accent-cobalt); }
+
+.md-prose .md-task-checkbox[data-checked="true"] {
+  background: var(--color-accent-cobalt);
+  border-color: var(--color-accent-cobalt);
+}
+
+.md-prose .md-task-checkbox[data-checked="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.08em;
+  inset-inline-start: 0.28em;
+  width: 0.3em;
+  height: 0.55em;
+  border: solid var(--color-canvas);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.md-prose .md-task-item[data-checked="true"] {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
 }
 
 /* ── Phase 7: command palette entrance ─────────────────────────── */

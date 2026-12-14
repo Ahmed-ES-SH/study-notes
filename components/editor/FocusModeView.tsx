@@ -5,6 +5,11 @@ import Link from "next/link";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { Button } from "../common/Button";
 import { ChevronLeftIcon, CloseIcon } from "../common/Icons";
+import {
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  useEditorPreferences,
+} from "../../lib/hooks/useEditorPreferences";
 
 export interface FocusModeViewProps {
   title: string;
@@ -12,6 +17,8 @@ export interface FocusModeViewProps {
   subsectionId: string;
   onExit: () => void;
   assetsVersion?: number;
+  /** Called with the document-order index of a clicked checklist item. */
+  onToggleTask?: (index: number) => void;
 }
 
 type ColumnWidth = "narrow" | "std" | "wide";
@@ -38,9 +45,12 @@ export function FocusModeView({
   subsectionId,
   onExit,
   assetsVersion = 0,
+  onToggleTask,
 }: FocusModeViewProps) {
   const [width, setWidth] = useState<ColumnWidth>("std");
-  const [fontSize, setFontSize] = useState<number>(16);
+  const { preferences, updatePreferences } = useEditorPreferences();
+  const fontSize = preferences.fontSize;
+  const setFontSize = (px: number) => updatePreferences({ fontSize: px });
 
   // Esc exits focus mode.
   useEffect(() => {
@@ -99,6 +109,15 @@ export function FocusModeView({
 
           {/* Font size controls */}
           <div className="flex items-center bg-surface-container rounded p-0.5 border border-outline-variant/40">
+            <button
+              type="button"
+              disabled={fontSize <= MIN_FONT_SIZE}
+              onClick={() => setFontSize(Math.max(MIN_FONT_SIZE, fontSize - 1))}
+              className="px-1.5 py-0.5 rounded font-mono text-[11px] text-outline hover:text-on-surface hover:bg-surface-container-high disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              title="Decrease font size"
+            >
+              -
+            </button>
             {FONT_SIZES.map((size) => (
               <button
                 key={size.label}
@@ -113,6 +132,18 @@ export function FocusModeView({
                 {size.label}
               </button>
             ))}
+            <button
+              type="button"
+              disabled={fontSize >= MAX_FONT_SIZE}
+              onClick={() => setFontSize(Math.min(MAX_FONT_SIZE, fontSize + 1))}
+              className="px-1.5 py-0.5 rounded font-mono text-[11px] text-outline hover:text-on-surface hover:bg-surface-container-high disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              title="Increase font size"
+            >
+              +
+            </button>
+            <span className="px-1.5 font-mono text-[10px] text-outline tabular-nums">
+              {fontSize}px
+            </span>
           </div>
 
           <Button
@@ -135,7 +166,11 @@ export function FocusModeView({
           <h1 className="md-h md-h1" style={{ marginBottom: "1.2em" }}>
             {title || "Untitled note"}
           </h1>
-          <MarkdownPreview content={content} assetsVersion={assetsVersion} />
+          <MarkdownPreview
+            content={content}
+            assetsVersion={assetsVersion}
+            onToggleTask={onToggleTask}
+          />
         </div>
       </main>
 
