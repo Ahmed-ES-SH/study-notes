@@ -330,6 +330,7 @@ function EditorWorkspace({ noteId }: { noteId: string }) {
         sections={sections}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        onBeforeTransfer={flushSave}
       />
 
       {/* Main Content Area */}

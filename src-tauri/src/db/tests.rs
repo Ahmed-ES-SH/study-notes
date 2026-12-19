@@ -613,7 +613,7 @@ fn test_fk_constraint_violation() {
 
 // ── Test 11: init() end-to-end on a real file database ─────────────
 //
-// Runs the production provisioning (`init_under`, the same body `init()`
+// Runs the production provisioning (`init_at`, the same body `init()`
 // delegates to) against an isolated temp base dir so the real user data
 // directory is untouched on every OS. Verifies the DB file, assets dir,
 // schema, and WAL mode in one pass. No env vars are touched, so this is
@@ -624,7 +624,7 @@ fn test_init_creates_file_db_with_schema() {
     let tmp_root =
         std::env::temp_dir().join(format!("study-notes-init-test-{}", uuid::Uuid::new_v4()));
 
-    let result = super::init_under(&tmp_root);
+    let result = super::init_at(&tmp_root.join("study-notes"));
 
     let conn = result.expect("init() should succeed");
 

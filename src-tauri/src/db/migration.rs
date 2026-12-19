@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 
-const CURRENT_VERSION: i64 = 3;
+pub(crate) const CURRENT_VERSION: i64 = 3;
 
 /// Ordered list of migrations; index i migrates from version i to i + 1.
 const MIGRATIONS: &[(&str, &str)] = &[

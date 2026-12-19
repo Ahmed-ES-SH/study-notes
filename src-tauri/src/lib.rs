@@ -7,6 +7,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -48,6 +49,9 @@ pub fn run() {
             db::commands::search_notes,
             db::commands::reorder_entities,
             db::commands::get_data_dir,
+            db::transfer::export_data,
+            db::transfer::prepare_import,
+            db::transfer::apply_import,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

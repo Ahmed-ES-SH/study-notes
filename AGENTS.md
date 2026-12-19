@@ -40,7 +40,7 @@ Primary context for AI agents working in this repository. Keep the Next.js block
 | Frontend | Next.js `16.3.4` (App Router), React `19.2.8`, TypeScript `5` (strict) |
 | Styling | Tailwind CSS v4, PostCSS, custom "Terminal Noir" tokens |
 | Backend | Rust edition 2021, MSRV 1.77.2+, `rusqlite 0.40` (bundled SQLite) |
-| Utilities | `serde`, `serde_json`, `chrono`, `uuid` v4, `dirs`, `tauri-plugin-log` (debug only) |
+| Utilities | `serde`, `serde_json`, `chrono`, `uuid` v4, `dirs`, `tauri-plugin-log` (debug only), `tauri-plugin-dialog` (called from Rust only) |
 | Package manager | pnpm `11.3.0` |
 | Lint/format | ESLint 9 + `eslint-config-next`, Prettier (`semi`, double quotes, trailing commas) |
 
@@ -84,7 +84,9 @@ lib/
   hooks/                   Route state, autosave, theme, drag reorder, TOC, print
   utils/                   Markdown renderer, asset paths, formatting, performance
 src-tauri/
-  src/db/                  mod.rs, migration.rs, schema.rs, models.rs, commands.rs, tests.rs
+  src/db/                  mod.rs, migration.rs, schema.rs, models.rs, commands.rs,
+                           transfer.rs (export/import), relocate.rs (misplaced
+                           database recovery), tests.rs, transfer_tests.rs
   migrations/              001 schema, 002 indexes, 003 FTS5
   tauri.conf.json          Window, CSP, bundle config
   capabilities/            Tauri permissions
@@ -112,9 +114,9 @@ main_sections (id TEXT PK, name, color, created_at, updated_at, sort_order)
 - **FTS5:** `notes_fts` is an external-content table over `notes` using the Porter + `unicode61` tokenizer. Triggers keep it in sync on INSERT/UPDATE/DELETE inside the same transaction. Search uses BM25 ranking and snippet extraction.
 - `schema_version` tracks applied migrations; never edit an already-applied migration — add a new numbered one and update `CURRENT_VERSION` + `MIGRATIONS`.
 
-## 7. Tauri commands (25)
+## 7. Tauri commands (28)
 
-Registered in `src-tauri/src/lib.rs`, implemented in `src-tauri/src/db/commands.rs`:
+Registered in `src-tauri/src/lib.rs`, implemented in `src-tauri/src/db/commands.rs` (export/import in `transfer.rs`):
 
 | Area | Commands |
 |---|---|
@@ -124,6 +126,7 @@ Registered in `src-tauri/src/lib.rs`, implemented in `src-tauri/src/db/commands.
 | Assets | `list_assets`, `attach_note_asset`, `delete_asset`, `read_asset_data_url` |
 | Search/order | `search_notes`, `reorder_entities` |
 | System | `check_db_integrity`, `get_data_dir` |
+| Export/import | `export_data`, `prepare_import`, `apply_import` |
 
 - New commands must be registered in `lib.rs` **and** covered in `src-tauri/src/db/tests.rs`.
 - `attach_note_asset` accepts `file_bytes: Vec<u8>` (not a source path) because WebKitGTK file inputs do not expose absolute paths.
@@ -147,6 +150,7 @@ Cross-cutting features:
 - **Assets:** file picker → bytes → Rust writes UUID file into `assets/` → DB row; removing an asset deletes the row and disk file.
 - **PDF export:** `Ctrl/Cmd+P` opens the print dialog with dedicated print styles; fully offline.
 - **Reordering:** optimistic UI via `useDragReorder` + `ReorderableList`, then atomic `reorder_entities`.
+- **Backup & Transfer:** the sidebar dialog exports everything to one `.studynotes` file (a SQLite copy with images in `export_assets`) or replaces all data from one. `prepare_import` validates a staged copy; `apply_import` first exports the current data to `backups/`, then replaces rows in one transaction.
 - **Integrity:** startup `PRAGMA quick_check` + `PRAGMA foreign_key_check`; failures surface in `IntegrityStatusBanner`.
 - **Themes:** dark/light/system, persisted in `localStorage` under `study-notes-theme`, applied before first paint via an inline script.
 
@@ -175,7 +179,7 @@ pnpm check:offline          # FR-11 network guard (bash + python3)
 pnpm tauri build            # desktop binary/AppImage
 
 # Rust (from repo root)
-cargo test --manifest-path src-tauri/Cargo.toml       # 34 tests
+cargo test --manifest-path src-tauri/Cargo.toml       # 51 tests
 cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 ```
@@ -198,7 +202,7 @@ CI (`.github/workflows/ci.yml`) runs frontend `lint` + `build` + `check:offline`
 4. **Name validation:** trim, required, max 60 characters in every create/edit modal.
 5. **Navigation scheme:** `/` → `/section?id=` → `/subsection?id=` → `/editor?id=`. "Save & Close" returns to Page 3.
 6. **Cascade UX:** always fetch live counts on dialog open; do not hardcode or approximate.
-7. **New migration:** add `migrations/00N_*.sql`, embed it in `migration.rs`, bump `CURRENT_VERSION`, mirror constants in `schema.rs` when applicable, and test.
+7. **New migration:** add `migrations/00N_*.sql`, embed it in `migration.rs`, bump `CURRENT_VERSION`, mirror constants in `schema.rs` when applicable, and test. A new data table must also be added to `DATA_TABLES` in `transfer.rs`, or imports leave it out.
 8. **No `create_asset`:** it was replaced by `attach_note_asset`.
 9. **`next/font/google` is build-time only** and self-hosts fonts; it does not violate the runtime network rule. Do not add runtime Google Fonts/Material Symbols links.
 10. **Cargo proxy workaround:** if the sandboxed `cargo` wrapper fails, invoke the toolchain binary directly (find it with `rustup which cargo`).

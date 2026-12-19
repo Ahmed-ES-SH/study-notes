@@ -145,3 +145,31 @@ export interface ReorderPayload {
   entity_type: ReorderEntityType;
   ordered_ids: string[];
 }
+
+// ── Export & import ─────────────────────────────────────────────────
+
+export interface LibraryCounts {
+  sections: number;
+  subsections: number;
+  notes: number;
+  images: number;
+}
+
+export interface ExportSummary {
+  path: string;
+  counts: LibraryCounts;
+  /** Images listed in the database whose file is no longer on disk. */
+  missing_images: number;
+}
+
+export interface ImportPreview {
+  file_name: string;
+  incoming: LibraryCounts;
+  current: LibraryCounts;
+}
+
+export interface ImportSummary {
+  counts: LibraryCounts;
+  /** Export of the replaced data; importing it undoes the import. */
+  backup_path: string;
+}
