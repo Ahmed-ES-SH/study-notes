@@ -8,6 +8,7 @@ import { checkDbIntegrity } from "../../lib/api/system";
 import { IntegrityReport } from "../../lib/api/types";
 import { ThemeToggle } from "../common/ThemeToggle";
 import { IntegrityStatusBanner } from "../common/IntegrityStatusBanner";
+import { DataTransferDialog } from "../common/DataTransferDialog";
 import { openCommandPalette } from "../../lib/hooks/useCommandPalette";
 import {
   DevNotesLogo,
@@ -19,6 +20,7 @@ import {
   CodeIcon,
   DatabaseIcon,
   ShieldCheckIcon,
+  SwapVertIcon,
 } from "../common/Icons";
 
 export interface AppSidebarProps {
@@ -26,6 +28,8 @@ export interface AppSidebarProps {
   onCreateSection?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  /** Saves pending edits before an export or import. */
+  onBeforeTransfer?: () => Promise<void>;
 }
 
 export function AppSidebar({
@@ -33,11 +37,13 @@ export function AppSidebar({
   onCreateSection,
   isCollapsed = false,
   onToggleCollapse,
+  onBeforeTransfer,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [integrityReport, setIntegrityReport] = useState<IntegrityReport | null>(null);
   const [isCheckingDb, setIsCheckingDb] = useState(false);
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
 
   const runIntegrityCheck = async () => {
     if (isCheckingDb) return;
@@ -235,7 +241,7 @@ export function AppSidebar({
         )}
         <div
           className={`p-3 bg-surface-container-lowest/90 m-2 mt-0 rounded-xl border border-outline-variant/30 ${
-            isCollapsed ? "flex justify-center" : ""
+            isCollapsed ? "flex flex-col items-center gap-1.5" : ""
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -270,6 +276,17 @@ export function AppSidebar({
               <span>{isCheckingDb ? "Checking..." : "Health Check"}</span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setIsTransferOpen(true)}
+            className={`flex items-center gap-1.5 w-full justify-center rounded-lg font-mono text-[11px] text-outline hover:text-on-surface hover:bg-surface-container-high border border-outline-variant/40 transition-colors ${
+              isCollapsed ? "p-2" : "mt-1.5 px-2 py-1.5"
+            }`}
+            title="Export or import all notes and images"
+          >
+            <SwapVertIcon size={13} />
+            {!isCollapsed && <span>Backup &amp; Transfer</span>}
+          </button>
         </div>
       </div>
 
@@ -277,6 +294,13 @@ export function AppSidebar({
         <IntegrityStatusBanner
           report={integrityReport}
           onClose={() => setIntegrityReport(null)}
+        />
+      )}
+
+      {isTransferOpen && (
+        <DataTransferDialog
+          onClose={() => setIsTransferOpen(false)}
+          onBeforeTransfer={onBeforeTransfer}
         />
       )}
     </aside>

@@ -126,6 +126,7 @@ study-notes/
 │   │   ├── DragHandle.tsx        # Grip icon affordance for drag-and-drop reordering
 │   │   ├── Icons.tsx             # 100% offline inline SVG icons (Zero CDN fonts)
 │   │   ├── Input.tsx             # Styled input and textarea elements
+│   │   ├── DataTransferDialog.tsx # Export / import dialog
 │   │   ├── IntegrityStatusBanner.tsx # SQLite PRAGMA integrity warning banner
 │   │   ├── KeyboardShortcutBadge.tsx # Visual Kbd badge representation
 │   │   ├── ReorderableList.tsx   # Reusable list with drag-and-drop reordering logic
@@ -181,6 +182,7 @@ study-notes/
 │   │   ├── sections.ts           # Main sections API
 │   │   ├── subsections.ts        # Subsections API
 │   │   ├── system.ts             # DB integrity check and data directory path API
+│   │   ├── transfer.ts           # Export / import API
 │   │   └── types.ts              # TypeScript interface definitions for all data structures
 │   ├── hooks/                    # Reusable React hooks
 │   │   ├── useAutoSave.ts        # 1200ms debounced autosave engine with Ctrl+S / flush support
@@ -241,7 +243,10 @@ study-notes/
             ├── schema.rs         # Table and index SQL string constants (checked reference)
             ├── models.rs         # Rust serde-serializable entity structs
             ├── commands.rs       # 25 Tauri `#[tauri::command]` handlers + internal helpers
+            ├── transfer.rs       # Export/import to one .studynotes file (3 commands)
+            ├── relocate.rs       # Merges a database left in study-notes/study-notes/ at startup
             ├── tests.rs          # 34 comprehensive in-memory unit and integration tests
+            ├── transfer_tests.rs # 17 export/import and recovery tests on temporary directories
             └── migrations/       # Embedded SQL migrations
                 ├── 001_initial_schema.sql       # Initial DDL (tables, foreign keys, cascades)
                 ├── 002_performance_indexes.sql # B-Tree indexes on foreign keys & sort orders
@@ -310,7 +315,7 @@ Migration `003_full_text_search.sql` sets up an SQLite **FTS5 external content t
 
 ## 5. Tauri IPC Backend API (Rust Commands)
 
-All 25 backend commands are implemented in `src-tauri/src/db/commands.rs` and registered in `src-tauri/src/lib.rs`.
+The 28 backend commands are implemented in `src-tauri/src/db/commands.rs` and `transfer.rs`, and registered in `src-tauri/src/lib.rs`.
 
 | Command Name | Parameters | Return Type | Description |
 |---|---|---|---|
@@ -345,6 +350,10 @@ All 25 backend commands are implemented in `src-tauri/src/db/commands.rs` and re
 | **System & Health** | | | |
 | `check_db_integrity` | *none* | `DbIntegrityReport` | Executes `PRAGMA quick_check` and `PRAGMA foreign_key_check`. |
 | `get_data_dir` | *none* | `String` | Returns absolute path to `~/.local/share/study-notes`. |
+| **Export & Import** | | | |
+| `export_data` | *none* | `Option<ExportSummary>` | Opens a save dialog and writes all notes and images to one `.studynotes` file. `None` if cancelled. |
+| `prepare_import` | *none* | `Option<ImportPreview>` | Opens a file picker and validates a staged copy without changing data. `None` if cancelled. |
+| `apply_import` | *none* | `ImportSummary` | Exports current data to `backups/`, then replaces everything with the staged file in one transaction. |
 
 ---
 
@@ -471,7 +480,7 @@ pnpm lint
 # 5. Verify 100% Offline / Zero Outbound Network Calls (Mandatory check)
 pnpm check:offline
 
-# 6. Run Rust backend unit & integration tests (34 tests)
+# 6. Run Rust backend unit & integration tests (51 tests)
 ~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo test --manifest-path src-tauri/Cargo.toml
 
 # 7. Run Rust Clippy linter (Zero warnings policy)

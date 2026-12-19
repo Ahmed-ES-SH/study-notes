@@ -180,7 +180,7 @@ pub fn delete_main_section(state: State<'_, Mutex<Connection>>, id: String) -> R
     })?;
     conn.execute("COMMIT", []).map_err(|e| e.to_string())?;
 
-    if let Some(base) = super::data_dir().ok() {
+    if let Ok(base) = super::data_dir() {
         remove_asset_files(&base, &asset_paths);
     }
     Ok(())
@@ -367,7 +367,7 @@ pub fn delete_subsection(state: State<'_, Mutex<Connection>>, id: String) -> Res
     })?;
     conn.execute("COMMIT", []).map_err(|e| e.to_string())?;
 
-    if let Some(base) = super::data_dir().ok() {
+    if let Ok(base) = super::data_dir() {
         remove_asset_files(&base, &asset_paths);
     }
     Ok(())
@@ -551,7 +551,7 @@ pub fn delete_note(state: State<'_, Mutex<Connection>>, id: String) -> Result<()
         })?;
     conn.execute("COMMIT", []).map_err(|e| e.to_string())?;
 
-    if let Some(base) = super::data_dir().ok() {
+    if let Ok(base) = super::data_dir() {
         remove_asset_files(&base, &asset_paths);
     }
     Ok(())
@@ -924,12 +924,7 @@ pub(crate) fn check_db_integrity_conn(
         ))
     })?;
 
-    let mut fk_violations = Vec::new();
-    for row in fk_rows {
-        if let Ok(v) = row {
-            fk_violations.push(v);
-        }
-    }
+    let fk_violations: Vec<String> = fk_rows.flatten().collect();
 
     let total_main: i64 = conn
         .query_row("SELECT COUNT(*) FROM main_sections;", [], |r| r.get(0))
@@ -995,6 +990,7 @@ pub struct SearchResult {
 ///   @ (decorators, annotations)
 ///   : (namespaces: std::vec, HTTP status codes)
 ///   + (operators, increments)
+///
 /// Stripped: " * ( ) which have special FTS5 meaning when unquoted.
 /// Each surviving token becomes a quoted prefix query ("tok"*).
 pub(crate) fn sanitize_fts5_query(input: &str) -> String {
@@ -1073,13 +1069,7 @@ pub(crate) fn search_notes_conn(
         )
         .map_err(|e| e.to_string())?;
 
-    let mut results = Vec::new();
-    for r in rows {
-        if let Ok(item) = r {
-            results.push(item);
-        }
-    }
-    Ok(results)
+    Ok(rows.flatten().collect())
 }
 
 #[tauri::command]

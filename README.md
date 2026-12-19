@@ -97,9 +97,25 @@ On Windows the same layout lives at `%LOCALAPPDATA%\study-notes`
 NSIS package likewise preserves this directory, so reinstalling picks up
 your existing notes automatically.
 
-## Backup & restore
+## Move your notes to another device
 
-The repository ships two CLI utilities:
+1. Click **Backup & Transfer** in the sidebar, then **Export data**. This saves
+   all notes and images to one `.studynotes` file.
+2. Copy the file to the other device, for example on a USB drive.
+3. There, open **Backup & Transfer**, click **Choose file**, check the counts,
+   then click **Replace my data**.
+
+Importing **replaces** everything on that device; it does not merge. The
+replaced data is first saved to `backups/` in the data directory, and importing
+that file undoes the import. These backups are never deleted automatically.
+
+Export files are not encrypted, so anyone who has one can read your notes.
+Theme and editor preferences are not included.
+
+## Backup & restore scripts
+
+The repository also ships two CLI utilities. Their archives are separate from
+`.studynotes` files and cannot be imported in the app:
 
 ```bash
 # Create ~/study-notes-backups/study-notes-backup-YYYY-MM-DD_HHMMSS.tar.gz
